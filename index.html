@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Ayush's Weather App</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --sky: #0d1b2a; --card: rgba(255,255,255,0.06); --border: rgba(255,255,255,0.12);
+      --accent: #38bdf8; --accent2: #818cf8; --text: #e2e8f0; --muted: #94a3b8; --error: #f87171;
+    }
+    body {
+      font-family: 'DM Sans', sans-serif; background: var(--sky); color: var(--text);
+      min-height: 100vh; display: flex; flex-direction: column;
+      align-items: center; padding: 40px 16px 60px; overflow-x: hidden;
+    }
+    .bg { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+    .blob { position: absolute; border-radius: 50%; filter: blur(80px); opacity: 0.25; animation: drift 14s ease-in-out infinite alternate; }
+    .blob-1 { width: 500px; height: 500px; background: #1d4ed8; top: -100px; left: -120px; }
+    .blob-2 { width: 400px; height: 400px; background: #0e7490; bottom: -80px; right: -80px; animation-delay: -5s; }
+    .blob-3 { width: 300px; height: 300px; background: #6d28d9; top: 40%; left: 50%; animation-delay: -9s; }
+    @keyframes drift { from { transform: translate(0,0) scale(1); } to { transform: translate(40px,30px) scale(1.08); } }
+
+    .container { position: relative; z-index: 1; width: 100%; max-width: 520px; }
+
+    .header { text-align: center; margin-bottom: 36px; }
+    .badge {
+      display: inline-block; font-family: 'Syne', sans-serif; font-size: 11px; font-weight: 700;
+      letter-spacing: 0.2em; text-transform: uppercase; color: var(--accent);
+      border: 1px solid rgba(56,189,248,0.35); background: rgba(56,189,248,0.08);
+      border-radius: 100px; padding: 5px 14px; margin-bottom: 14px;
+    }
+    .header h1 {
+      font-family: 'Syne', sans-serif; font-size: clamp(28px,6vw,40px); font-weight: 800;
+      background: linear-gradient(135deg, #e2e8f0, var(--accent));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .header p { color: var(--muted); font-size: 14px; margin-top: 8px; }
+
+    .api-note {
+      background: rgba(56,189,248,0.07); border: 1px solid rgba(56,189,248,0.2);
+      border-radius: 14px; padding: 12px 18px; font-size: 13px; color: var(--muted);
+      margin-bottom: 20px; text-align: center;
+    }
+    .api-note strong { color: var(--accent); }
+
+    .search-wrap { display: flex; gap: 10px; margin-bottom: 20px; }
+    .search-wrap input {
+      flex: 1; background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+      padding: 14px 18px; color: var(--text); font-family: 'DM Sans', sans-serif; font-size: 15px;
+      outline: none; transition: border-color 0.2s, box-shadow 0.2s; backdrop-filter: blur(10px);
+    }
+    .search-wrap input::placeholder { color: var(--muted); }
+    .search-wrap input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(56,189,248,0.15); }
+    .search-wrap button {
+      background: linear-gradient(135deg, var(--accent), var(--accent2)); border: none;
+      border-radius: 14px; padding: 14px 22px; color: white; font-family: 'Syne', sans-serif;
+      font-weight: 700; font-size: 14px; cursor: pointer; transition: opacity 0.2s, transform 0.15s;
+    }
+    .search-wrap button:hover { opacity: 0.88; transform: translateY(-1px); }
+    .search-wrap button:active { transform: scale(0.97); }
+
+    .unit-toggle { display: flex; justify-content: center; gap: 8px; margin-bottom: 24px; }
+    .unit-btn {
+      background: none; border: 1px solid var(--border); border-radius: 8px; padding: 6px 16px;
+      color: var(--muted); font-family: 'Syne', sans-serif; font-weight: 700; font-size: 13px;
+      cursor: pointer; transition: all 0.2s;
+    }
+    .unit-btn.active { background: var(--accent); border-color: var(--accent); color: var(--sky); }
+
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 20px;
+      backdrop-filter: blur(16px); padding: 28px; margin-bottom: 16px;
+      animation: fadeUp 0.5s ease both;
+    }
+    @keyframes fadeUp { from { opacity:0; transform:translateY(20px); } to { opacity:1; transform:translateY(0); } }
+
+    .main-card { text-align: center; }
+    .city-name { font-family: 'Syne', sans-serif; font-size: 22px; font-weight: 700; margin-bottom: 4px; }
+    .city-meta { color: var(--muted); font-size: 13px; margin-bottom: 20px; }
+    .weather-icon { font-size: 78px; line-height: 1; margin: 12px 0; }
+    .temp-big {
+      font-family: 'Syne', sans-serif; font-size: clamp(54px,14vw,86px); font-weight: 800; line-height: 1;
+      background: linear-gradient(135deg, #fff, var(--accent));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .desc { font-size: 18px; color: var(--muted); text-transform: capitalize; margin-top: 6px; }
+    .feels { font-size: 13px; color: var(--muted); margin-top: 4px; }
+
+    .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .stat {
+      background: rgba(255,255,255,0.04); border: 1px solid var(--border);
+      border-radius: 14px; padding: 18px; text-align: center;
+    }
+    .stat-icon { font-size: 24px; margin-bottom: 8px; }
+    .stat-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); margin-bottom: 4px; }
+    .stat-val { font-family: 'Syne', sans-serif; font-size: 19px; font-weight: 700; }
+
+    .sun-row { display: flex; justify-content: space-around; align-items: center; }
+    .sun-item { text-align: center; }
+    .sun-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); margin-bottom: 6px; }
+    .sun-val { font-family: 'Syne', sans-serif; font-size: 18px; font-weight: 700; }
+    .sun-divider { width: 1px; height: 40px; background: var(--border); }
+
+    .loader { display: flex; justify-content: center; padding: 40px 0; }
+    .spinner { width: 40px; height: 40px; border: 3px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .error-msg {
+      text-align: center; color: var(--error); background: rgba(248,113,113,0.08);
+      border: 1px solid rgba(248,113,113,0.25); border-radius: 14px; padding: 20px;
+      font-size: 14px; line-height: 1.6; animation: fadeUp 0.3s ease;
+    }
+
+    .footer { text-align: center; color: var(--muted); font-size: 12px; margin-top: 32px; }
+    .footer span { color: var(--accent); font-family: 'Syne', sans-serif; font-weight: 700; }
+  </style>
+</head>
+<body>
+<div class="bg">
+  <div class="blob blob-1"></div>
+  <div class="blob blob-2"></div>
+  <div class="blob blob-3"></div>
+</div>
+
+<div class="container">
+  <div class="header">
+    <div class="badge">✦ Made by Ayush ✦</div>
+    <h1>Weather Explorer</h1>
+    <p>Real-time weather — no API key needed!</p>
+  </div>
+
+  <div class="api-note">✅ <strong>Just type a city and search.</strong> Powered by wttr.in — works instantly!</div>
+
+  <div class="search-wrap">
+    <input type="text" id="cityInput" placeholder="Enter city… e.g. Mumbai, Delhi, London" />
+    <button onclick="fetchWeather()">Search</button>
+  </div>
+
+  <div class="unit-toggle">
+    <button class="unit-btn active" id="btnC" onclick="setUnit('c')">°C</button>
+    <button class="unit-btn" id="btnF" onclick="setUnit('f')">°F</button>
+  </div>
+
+  <div id="result"></div>
+
+  <div class="footer">Crafted with ❤️ by <span>Ayush</span> · Data from wttr.in</div>
+</div>
+
+<script>
+  let unit = 'c', lastCity = '';
+
+  const weatherCodes = {
+    113:{desc:'Clear / Sunny',icon:'☀️'}, 116:{desc:'Partly Cloudy',icon:'⛅'},
+    119:{desc:'Cloudy',icon:'☁️'}, 122:{desc:'Overcast',icon:'☁️'},
+    143:{desc:'Mist',icon:'🌫️'}, 176:{desc:'Patchy Rain',icon:'🌦️'},
+    179:{desc:'Patchy Snow',icon:'🌨️'}, 200:{desc:'Thundery Outbreaks',icon:'⛈️'},
+    227:{desc:'Blowing Snow',icon:'❄️'}, 230:{desc:'Blizzard',icon:'🌨️'},
+    248:{desc:'Fog',icon:'🌫️'}, 260:{desc:'Freezing Fog',icon:'🌫️'},
+    263:{desc:'Light Drizzle',icon:'🌦️'}, 266:{desc:'Light Drizzle',icon:'🌦️'},
+    281:{desc:'Freezing Drizzle',icon:'🌧️'}, 293:{desc:'Light Rain',icon:'🌧️'},
+    296:{desc:'Light Rain',icon:'🌧️'}, 299:{desc:'Moderate Rain',icon:'🌧️'},
+    302:{desc:'Moderate Rain',icon:'🌧️'}, 305:{desc:'Heavy Rain',icon:'🌧️'},
+    308:{desc:'Very Heavy Rain',icon:'🌧️'}, 320:{desc:'Moderate Snow',icon:'❄️'},
+    323:{desc:'Light Snow',icon:'❄️'}, 326:{desc:'Light Snow',icon:'❄️'},
+    332:{desc:'Moderate Snow',icon:'❄️'}, 338:{desc:'Heavy Snow',icon:'❄️'},
+    353:{desc:'Light Rain Shower',icon:'🌦️'}, 356:{desc:'Moderate Rain Shower',icon:'🌦️'},
+    359:{desc:'Torrential Rain',icon:'🌧️'}, 368:{desc:'Light Snow Shower',icon:'❄️'},
+    371:{desc:'Moderate Snow Shower',icon:'❄️'}, 386:{desc:'Rain with Thunder',icon:'⛈️'},
+    389:{desc:'Heavy Rain & Thunder',icon:'⛈️'}, 392:{desc:'Snow with Thunder',icon:'⛈️'},
+  };
+
+  function setUnit(u) {
+    unit = u;
+    document.getElementById('btnC').classList.toggle('active', u === 'c');
+    document.getElementById('btnF').classList.toggle('active', u === 'f');
+    if (lastCity) fetchWeather();
+  }
+
+  document.getElementById('cityInput').addEventListener('keydown', e => { if (e.key === 'Enter') fetchWeather(); });
+
+  async function fetchWeather() {
+    const city = document.getElementById('cityInput').value.trim();
+    if (!city) return;
+    lastCity = city;
+    document.getElementById('result').innerHTML = `<div class="loader"><div class="spinner"></div></div>`;
+    try {
+      const res = await fetch(`https://wttr.in/${encodeURIComponent(city)}?format=j1`);
+      if (!res.ok) throw new Error('City not found. Try another name.');
+      const data = await res.json();
+      render(data);
+    } catch (e) {
+      document.getElementById('result').innerHTML =
+        `<div class="error-msg">⚠️ ${e.message}<br><small style="opacity:.7;margin-top:6px;display:block">Check your internet or try a different city name.</small></div>`;
+    }
+  }
+
+  function render(data) {
+    const c = data.current_condition[0];
+    const today = data.weather[0];
+    const area = data.nearest_area[0];
+
+    const cityName = area.areaName[0].value;
+    const country = area.country[0].value;
+
+    const temp   = unit==='c' ? `${c.temp_C}°C`        : `${c.temp_F}°F`;
+    const feels  = unit==='c' ? `${c.FeelsLikeC}°C`    : `${c.FeelsLikeF}°F`;
+    const tMax   = unit==='c' ? `${today.maxtempC}°C`   : `${today.maxtempF}°F`;
+    const tMin   = unit==='c' ? `${today.mintempC}°C`   : `${today.mintempF}°F`;
+    const wind   = unit==='c' ? `${c.windspeedKmph} km/h` : `${c.windspeedMiles} mph`;
+
+    const code = parseInt(c.weatherCode);
+    const w = weatherCodes[code] || { desc: c.weatherDesc[0].value, icon: '🌡️' };
+
+    const dateStr = new Date().toLocaleDateString('en-US', { weekday:'long', month:'long', day:'numeric' });
+
+    document.getElementById('result').innerHTML = `
+      <div class="card main-card" style="animation-delay:0s">
+        <div class="city-name">${cityName}, ${country}</div>
+        <div class="city-meta">${dateStr}</div>
+        <div class="weather-icon">${w.icon}</div>
+        <div class="temp-big">${temp}</div>
+        <div class="desc">${w.desc}</div>
+        <div class="feels">Feels like ${feels}</div>
+      </div>
+
+      <div class="card" style="animation-delay:.1s">
+        <div class="stats">
+          <div class="stat"><div class="stat-icon">💧</div><div class="stat-label">Humidity</div><div class="stat-val">${c.humidity}%</div></div>
+          <div class="stat"><div class="stat-icon">🌬️</div><div class="stat-label">Wind</div><div class="stat-val">${wind}</div></div>
+          <div class="stat"><div class="stat-icon">👁️</div><div class="stat-label">Visibility</div><div class="stat-val">${c.visibility} km</div></div>
+          <div class="stat"><div class="stat-icon">🔵</div><div class="stat-label">Pressure</div><div class="stat-val">${c.pressure} hPa</div></div>
+        </div>
+      </div>
+
+      <div class="card" style="animation-delay:.2s">
+        <div class="sun-row">
+          <div class="sun-item"><div class="sun-label">🌅 Sunrise</div><div class="sun-val">${today.astronomy[0].sunrise}</div></div>
+          <div class="sun-divider"></div>
+          <div class="sun-item"><div class="sun-label">🌇 Sunset</div><div class="sun-val">${today.astronomy[0].sunset}</div></div>
+        </div>
+      </div>
+
+      <div class="card" style="animation-delay:.3s">
+        <div class="stats">
+          <div class="stat"><div class="stat-icon">🌡️</div><div class="stat-label">Min Temp</div><div class="stat-val">${tMin}</div></div>
+          <div class="stat"><div class="stat-icon">🔥</div><div class="stat-label">Max Temp</div><div class="stat-val">${tMax}</div></div>
+          <div class="stat"><div class="stat-icon">☀️</div><div class="stat-label">UV Index</div><div class="stat-val">${c.uvIndex}</div></div>
+          <div class="stat"><div class="stat-icon">🧭</div><div class="stat-label">Wind Dir</div><div class="stat-val">${c.winddir16Point}</div></div>
+        </div>
+      </div>
+    `;
+  }
+</script>
+</body>
+</html>
